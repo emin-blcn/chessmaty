@@ -1,4 +1,4 @@
-[![Release](https://img.shields.io/badge/Release-v1.0.3-blue)](https://github.com/emin-blcn/chessmaty/releases/tag/v1.0.3)
+[![Release](https://img.shields.io/badge/Release-v1.0.4-blue)](https://github.com/emin-blcn/chessmaty/releases/tag/v1.0.4)
 [![License](https://img.shields.io/badge/License-GPL--3.0-green)](https://opensource.org/license/gpl-3.0)
 
 
@@ -166,5 +166,5 @@ To ensure GDExtension bindings and library paths match correctly, please follow 
 <br>
 
 ## A Note on UI & Design
-Most of my effort went into the backend engine rather than a pixel-perfect UI layout—mostly because I'm not very good at creating visual interfaces.
+Most of my effort went into the backend engine rather than a pixel perfect UI layout mostly because I'm not very good at creating visual interfaces.
 The interface is currently very simple and basic.
