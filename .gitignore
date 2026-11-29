@@ -3,6 +3,6 @@ godot/.godot/
 
 bin/fairy-stockfish*
 
-godot/lib/*.so
-godot/lib/*.dll
-godot/lib/*.dylib
+*.so
+*.dll
+*.dylib
