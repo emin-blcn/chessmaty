@@ -279,6 +279,22 @@ texture = ExtResource("2_nm604")
 stretch_mode = 1
 metadata/_edit_lock_ = true
 
+[node name="back_button" type="Button" parent="." unique_id=1234124163]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -151.0
+offset_top = 74.0
+offset_right = -103.0
+offset_bottom = 87.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("4_opn41")
+text = "Back"
+
 [node name="game_content" type="Control" parent="." unique_id=1601696168]
 visible = false
 layout_mode = 1
@@ -288,9 +304,12 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 metadata/_edit_lock_ = true
+metadata/_edit_group_ = true
 
 [node name="board" parent="game_content" unique_id=578451742 instance=ExtResource("3_3ucld")]
 layout_mode = 1
+offset_left = -93.0
+offset_right = 87.0
 
 [node name="hud_elements" type="Control" parent="game_content" unique_id=1015186951]
 layout_mode = 1
@@ -302,7 +321,6 @@ grow_vertical = 2
 mouse_filter = 2
 theme = ExtResource("4_opn41")
 script = ExtResource("4_lkrtx")
-metadata/_edit_lock_ = true
 
 [node name="Control" type="Control" parent="game_content/hud_elements" unique_id=1215326256]
 layout_mode = 1
@@ -393,7 +411,6 @@ grow_horizontal = 0
 [node name="time" parent="game_content/hud_elements" unique_id=614857075 instance=ExtResource("9_vshuw")]
 visible = false
 layout_mode = 1
-metadata/_edit_lock_ = true
 
 [node name="three_check" parent="game_content/hud_elements" unique_id=532153863 instance=ExtResource("10_kcfyl")]
 visible = false
@@ -402,7 +419,6 @@ layout_mode = 1
 [node name="crazy_house" parent="game_content/hud_elements" unique_id=1704907922 instance=ExtResource("11_pm1mm")]
 visible = false
 layout_mode = 1
-metadata/_edit_lock_ = true
 
 [node name="promotion_selection" parent="game_content/hud_elements" unique_id=1667121682 instance=ExtResource("12_tnxn1")]
 visible = false
@@ -421,8 +437,8 @@ texture = SubResource("GradientTexture2D_5xl1b")
 layout_mode = 1
 offset_top = -87.0
 offset_bottom = 87.0
-metadata/_edit_lock_ = true
 
+[connection signal="pressed" from="back_button" to="." method="_on_leave_button_pressed"]
 [connection signal="mouse_entered" from="game_content/hud_elements/Control/undo_button" to="game_content/hud_elements" method="_on_undo_button_mouse_entered"]
 [connection signal="mouse_exited" from="game_content/hud_elements/Control/undo_button" to="game_content/hud_elements" method="_on_undo_button_mouse_exited"]
 [connection signal="pressed" from="game_content/hud_elements/Control/undo_button" to="game_content/hud_elements" method="_on_undo_button_pressed"]
@@ -431,7 +447,7 @@ metadata/_edit_lock_ = true
 [connection signal="pressed" from="game_content/hud_elements/Control/leave_button" to="game_content/hud_elements" method="_on_leave_button_pressed"]
 [connection signal="pressed" from="game_content/hud_elements/received_undo_request/accept_button" to="." method="accept_undo_request"]
 [connection signal="pressed" from="game_content/hud_elements/received_undo_request/reject_button" to="." method="reject_undo_request"]
-[connection signal="pressed" from="game_content/hud_elements/match_finished/leave_button" to="." method="exit_to_menu"]
+[connection signal="pressed" from="game_content/hud_elements/match_finished/leave_button" to="." method="_on_leave_button_pressed"]
 
 [editable path="game_content/hud_elements/received_undo_request"]
 [editable path="game_content/hud_elements/match_finished"]

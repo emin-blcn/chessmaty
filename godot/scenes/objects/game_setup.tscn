@@ -52,18 +52,6 @@ script = ExtResource("2_4lo33")
 metadata/_tab_index = 0
 metadata/_tab_name = "  Local Game  "
 
-[node name="back_button" type="Button" parent="game_setup_local" unique_id=1255591863]
-layout_mode = 1
-anchors_preset = 2
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = -52.0
-offset_top = -10.0
-offset_right = -4.0
-offset_bottom = 3.0
-grow_vertical = 0
-text = "Back"
-
 [node name="player_color_button" type="Button" parent="game_setup_local" unique_id=1088172606]
 layout_mode = 1
 anchors_preset = 5
@@ -188,23 +176,23 @@ grow_horizontal = 2
 grow_vertical = 0
 text = "Start"
 
-[node name="game_mode_color_rect" type="ColorRect" parent="game_setup_local" unique_id=1148069257]
+[node name="game_mode_selection" type="ColorRect" parent="game_setup_local" unique_id=1148069257]
 visible = false
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -47.0
-offset_top = -25.0
-offset_right = 47.0
-offset_bottom = 7.0
+anchors_preset = -1
+anchor_left = -0.30808082
+anchor_top = -0.16891892
+anchor_right = 1.3080808
+anchor_bottom = 1.0472972
+offset_bottom = 1.5258789e-05
 grow_horizontal = 2
 grow_vertical = 2
 color = Color(0, 0, 0, 0.627451)
-metadata/_edit_lock_ = true
 metadata/_edit_group_ = true
+metadata/_edit_use_anchors_ = true
+metadata/_edit_lock_ = true
 
-[node name="game_mode_item_list" type="ItemList" parent="game_setup_local/game_mode_color_rect" unique_id=1403622748]
+[node name="ItemList" type="ItemList" parent="game_setup_local/game_mode_selection" unique_id=1403622748]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -234,18 +222,6 @@ layout_mode = 2
 script = ExtResource("3_4lo33")
 metadata/_tab_index = 1
 metadata/_tab_name = "   LAN Game   "
-
-[node name="back_button" type="Button" parent="game_setup_lan" unique_id=1880669551]
-layout_mode = 1
-anchors_preset = 2
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = -52.0
-offset_top = -10.0
-offset_right = -4.0
-offset_bottom = 3.0
-grow_vertical = 0
-text = "Back"
 
 [node name="TabContainer" type="TabContainer" parent="game_setup_lan" unique_id=1554132219]
 layout_mode = 1
@@ -534,7 +510,7 @@ grow_horizontal = 2
 grow_vertical = 0
 text = "Create"
 
-[node name="game_mode_color_rect" type="ColorRect" parent="game_setup_lan/TabContainer/create/create_host_setup" unique_id=842788173]
+[node name="game_mode_selection" type="ColorRect" parent="game_setup_lan/TabContainer/create/create_host_setup" unique_id=842788173]
 visible = false
 layout_mode = 1
 anchors_preset = -1
@@ -547,8 +523,9 @@ grow_vertical = 2
 color = Color(0, 0, 0, 0.627451)
 metadata/_edit_group_ = true
 metadata/_edit_use_anchors_ = true
+metadata/_edit_lock_ = true
 
-[node name="game_mode_item_list" type="ItemList" parent="game_setup_lan/TabContainer/create/create_host_setup/game_mode_color_rect" unique_id=987650195]
+[node name="ItemList" type="ItemList" parent="game_setup_lan/TabContainer/create/create_host_setup/game_mode_selection" unique_id=987650195]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -621,7 +598,6 @@ libraries/ = SubResource("AnimationLibrary_iuo5w")
 autoplay = &"default"
 
 [connection signal="tab_changed" from="." to="game_setup_lan" method="_on_game_setup_tab_changed"]
-[connection signal="pressed" from="game_setup_local/back_button" to="game_setup_local" method="_on_back_button_pressed"]
 [connection signal="pressed" from="game_setup_local/player_color_button" to="game_setup_local" method="_on_player_color_button_pressed"]
 [connection signal="pressed" from="game_setup_local/game_mode_button" to="game_setup_local" method="_on_game_mode_button_pressed"]
 [connection signal="value_changed" from="game_setup_local/time_per_side_slider" to="game_setup_local" method="_on_time_per_side_slider_value_changed"]
@@ -629,8 +605,7 @@ autoplay = &"default"
 [connection signal="pressed" from="game_setup_local/opponent_button" to="game_setup_local" method="_on_opponent_button_pressed"]
 [connection signal="value_changed" from="game_setup_local/ai_skill_level_slider" to="game_setup_local" method="_on_ai_skill_level_slider_value_changed"]
 [connection signal="pressed" from="game_setup_local/start_button" to="game_setup_local" method="_on_start_button_pressed"]
-[connection signal="item_clicked" from="game_setup_local/game_mode_color_rect/game_mode_item_list" to="game_setup_local" method="_on_game_mode_item_list_item_clicked"]
-[connection signal="pressed" from="game_setup_lan/back_button" to="game_setup_lan" method="_on_back_button_pressed"]
+[connection signal="item_selected" from="game_setup_local/game_mode_selection/ItemList" to="game_setup_local" method="_on_new_game_mode_selected"]
 [connection signal="tab_changed" from="game_setup_lan/TabContainer" to="game_setup_lan" method="_on_tab_container_tab_changed"]
 [connection signal="pressed" from="game_setup_lan/TabContainer/join/refresh_host_list_button" to="game_setup_lan" method="_on_refresh_host_list_button_pressed"]
 [connection signal="pressed" from="game_setup_lan/TabContainer/create/create_host_setup/player_color_button" to="game_setup_lan" method="_on_player_color_button_pressed"]
@@ -638,5 +613,5 @@ autoplay = &"default"
 [connection signal="value_changed" from="game_setup_lan/TabContainer/create/create_host_setup/time_per_side_slider" to="game_setup_lan" method="_on_time_per_side_slider_value_changed"]
 [connection signal="value_changed" from="game_setup_lan/TabContainer/create/create_host_setup/time_increment_slider" to="game_setup_lan" method="_on_time_increment_slider_value_changed"]
 [connection signal="pressed" from="game_setup_lan/TabContainer/create/create_host_setup/crate_host_button" to="game_setup_lan" method="_on_crate_host_button_pressed"]
-[connection signal="item_clicked" from="game_setup_lan/TabContainer/create/create_host_setup/game_mode_color_rect/game_mode_item_list" to="game_setup_lan" method="_on_game_mode_item_list_item_clicked"]
+[connection signal="item_selected" from="game_setup_lan/TabContainer/create/create_host_setup/game_mode_selection/ItemList" to="game_setup_lan" method="_on_new_game_mode_selected"]
 [connection signal="pressed" from="game_setup_lan/TabContainer/create/wait_for_peer/cancel_waiting_for_peer_button" to="game_setup_lan" method="_on_cancel_waiting_for_peer_button_pressed"]

@@ -4,7 +4,7 @@ signal move_animation_finished()
 signal promotion_selection_required()
 
 const MOVE_ANIMATION_DURATION: float = 0.3
-const PIECE_TEXTURES: Dictionary[Enums.ChessColor, Dictionary ] = {
+const PIECE_TEXTURES: Dictionary[Enums.ChessColor, Dictionary] = {
 	Enums.ChessColor.WHITE: {
 		Enums.PieceRole.KING: preload("uid://cags18jbwmm0d"),
 		Enums.PieceRole.QUEEN: preload("uid://cfi88xmcwl8xv"),
@@ -22,7 +22,7 @@ const PIECE_TEXTURES: Dictionary[Enums.ChessColor, Dictionary ] = {
 		Enums.PieceRole.PAWN: preload("uid://ccn6a7hxwydu")
 	}
 }
-const MOVE_MARKER_TEXTURES: Dictionary[String, CompressedTexture2D] = {
+const MARKER_TEXTURES: Dictionary[String, CompressedTexture2D] = {
 	"white": preload("uid://cy6eriq3qj3nw"),
 	"green": preload("uid://dffcgne8d5luw"),
 	"yellow": preload("uid://b1r2lw2861tk8"),
@@ -50,7 +50,8 @@ var piece_nodes_on_board: Dictionary[String, TextureRect] = {
 	"a4": null, "b4": null, "c4": null, "d4": null, "e4": null, "f4": null, "g4": null, "h4": null,
 	"a3": null, "b3": null, "c3": null, "d3": null, "e3": null, "f3": null, "g3": null, "h3": null,
 	"a2": null, "b2": null, "c2": null, "d2": null, "e2": null, "f2": null, "g2": null, "h2": null,
-	"a1": null, "b1": null, "c1": null, "d1": null, "e1": null, "f1": null, "g1": null, "h1": null}
+	"a1": null, "b1": null, "c1": null, "d1": null, "e1": null, "f1": null, "g1": null, "h1": null
+}
 
 @onready var master_scene: Control = get_tree().current_scene
 @onready var piece_textures_node: Control = $piece_textures
@@ -92,19 +93,7 @@ func setup(data: Dictionary[String, Variant]) -> void:
 
 func update_all_pieces() -> void:
 	# synchronize Godot all board pieces with Rust
-	var active_board_fen: String = ""
-	for fen_char in master_scene.get_active_board_fen():
-		match fen_char:
-			"/": continue
-			"1": active_board_fen += " "
-			"2": active_board_fen += "  "
-			"3": active_board_fen += "   "
-			"4": active_board_fen += "    "
-			"5": active_board_fen += "     "
-			"6": active_board_fen += "      "
-			"7": active_board_fen += "       "
-			"8": active_board_fen += "        "
-			_: active_board_fen += fen_char
+	var active_board_fen: String = master_scene.get_active_board_fen_64_char()
 
 	var loop_index: int = -1
 	for number in "87654321":
@@ -119,10 +108,12 @@ func update_all_pieces() -> void:
 				"q": piece_role = Enums.PieceRole.QUEEN
 				"k": piece_role = Enums.PieceRole.KING
 				"p": piece_role = Enums.PieceRole.PAWN
+
 			var piece_color: Enums.ChessColor
-			match active_board_fen[loop_index]:
-				"R", "N", "B", "Q", "K", "P": piece_color = Enums.ChessColor.WHITE
-				"r", "n", "b", "q", "k", "p": piece_color = Enums.ChessColor.BLACK
+			if piece_role != Enums.PieceRole.EMPTY:
+				match active_board_fen[loop_index]:
+					"R", "N", "B", "Q", "K", "P": piece_color = Enums.ChessColor.WHITE
+					"r", "n", "b", "q", "k", "p": piece_color = Enums.ChessColor.BLACK
 
 			var square: String = letter + number
 			var piece_node_on_board: TextureRect = piece_nodes_on_board.get(square)
@@ -174,7 +165,7 @@ func _on_input_conrol_mouse_exited() -> void:
 	var old_marker_node: TextureRect = marker_textures_node.get_node_or_null(active_square)
 	if old_marker_node != null:
 		if active_square == king_in_danger_square:
-			old_marker_node.texture = MOVE_MARKER_TEXTURES.get("red")
+			old_marker_node.texture = MARKER_TEXTURES.get("red")
 		else:
 			old_marker_node.queue_free()
 
@@ -185,13 +176,14 @@ func hovering_on_board_event(new_square: String) -> void:
 	if (any_piece_selected
 	or new_square == active_square
 	or get_move_animation_playing()
-	or (game_mode == Enums.GameMode.CRAZY_HOUSE and selected_put_piece_role != Enums.PieceRole.EMPTY)):
+	or (game_mode == Enums.GameMode.CRAZY_HOUSE and selected_put_piece_role != Enums.PieceRole.EMPTY)
+	):
 		return
 
 	var old_marker_node: TextureRect = marker_textures_node.get_node_or_null(active_square)
 	if old_marker_node != null:
 		if active_square == king_in_danger_square:
-			old_marker_node.texture = MOVE_MARKER_TEXTURES.get("red")
+			old_marker_node.texture = MARKER_TEXTURES.get("red")
 		else:
 			old_marker_node.queue_free()
 
@@ -199,7 +191,7 @@ func hovering_on_board_event(new_square: String) -> void:
 		var piece_color: Enums.ChessColor = master_scene.get_piece_color_from_square(new_square)
 		if piece_color == master_scene.get_active_turn():
 			if new_square == king_in_danger_square:
-				marker_textures_node.get_node(new_square).texture = MOVE_MARKER_TEXTURES.get("white")
+				marker_textures_node.get_node(new_square).texture = MARKER_TEXTURES.get("white")
 			else:
 				add_move_marker(new_square, "white")
 
@@ -207,7 +199,7 @@ func hovering_on_board_event(new_square: String) -> void:
 
 
 func square_select_event(new_square: String) -> void:
-	# apply put move if move is legal
+	# apply put move if is legal
 	if game_mode == Enums.GameMode.CRAZY_HOUSE and selected_put_piece_role != Enums.PieceRole.EMPTY and legal_put_moves.has(new_square):
 		Sound.move.play()
 		master_scene.apply_put_move(selected_put_piece_role, new_square)
@@ -550,10 +542,11 @@ func disable_board_input() -> void:
 func enable_board_input() -> void:
 	input_control_node.show()
 
+# Live is not a serious matter.
 
 func add_legal_move_markers() -> void:
 	if active_square == king_in_danger_square:
-		marker_textures_node.get_node(active_square).texture = MOVE_MARKER_TEXTURES.get("white")
+		marker_textures_node.get_node(active_square).texture = MARKER_TEXTURES.get("white")
 	else:
 		if marker_textures_node.get_node_or_null(active_square) == null:
 			add_move_marker(active_square, "white")
@@ -586,7 +579,7 @@ func add_move_marker(square: String, color: String) -> void:
 	new_node.name = square
 	new_node.size = Vector2(16.0, 16.0)
 	new_node.position = square_to_position(square)
-	new_node.texture = MOVE_MARKER_TEXTURES.get(color)
+	new_node.texture = MARKER_TEXTURES.get(color)
 	marker_textures_node.add_child(new_node)
 
 
@@ -594,7 +587,7 @@ func clear_markers(keep_selected_piece_marker: bool = false) -> void:
 	for child: TextureRect in marker_textures_node.get_children():
 		if child.name == king_in_danger_square:
 			if active_square != king_in_danger_square:
-				child.texture = MOVE_MARKER_TEXTURES.get("red")
+				child.texture = MARKER_TEXTURES.get("red")
 			continue
 		elif keep_selected_piece_marker and child.name == active_square:
 			continue

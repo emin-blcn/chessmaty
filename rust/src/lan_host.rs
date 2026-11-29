@@ -1,7 +1,6 @@
+use std::{time::Duration, sync::Mutex};
 use std::net::{SocketAddr, IpAddr, Ipv4Addr, UdpSocket, TcpListener, TcpStream, Shutdown};
 use std::io::{BufReader, BufRead, Write, ErrorKind};
-use std::time::Duration;
-use std::sync::Mutex;
 use serde_json::{Map, Value};
 use godot::prelude::*;
 use godot::classes::{RefCounted, IRefCounted};
@@ -15,7 +14,7 @@ use crate::lan_protocol;
 pub struct LanHost
 {
     base: Base<RefCounted>,
-    // using Mutex, because godot-rust lib locks object in mutable reference functions, which we want to avoid
+    // using Mutex, because godot-rust locks the whole object while a "&mut self" method runs, other threads can't call methods at this time
     tcp_stream_mutex: Mutex<Option<TcpStream>>,
     tcp_bufreader_mutex: Mutex<Option<BufReader<TcpStream>>>,
     cancel_waiting_for_peer_mutex: Mutex<bool>
@@ -50,7 +49,7 @@ impl LanHost
         outgoing_params.insert(String::from("player_color"), Value::Number(config_data.get("player_color").unwrap().to::<i32>().into()));
         outgoing_params.insert(String::from("game_mode"), Value::Number(config_data.get("game_mode").unwrap().to::<i32>().into()));
         outgoing_params.insert(String::from("connection_type"), Value::Number(config_data.get("connection_type").unwrap().to::<i32>().into()));
-        outgoing_params.insert(String::from("fen_string"), Value::String(config_data.get("fen_string").unwrap().to::<String>()));
+        outgoing_params.insert(String::from("chess960_fen"), Value::String(config_data.get("chess960_fen").unwrap().to::<String>()));
         outgoing_params.insert(String::from("time_per_side"), Value::Number(config_data.get("time_per_side").unwrap().to::<i64>().into()));
         outgoing_params.insert(String::from("time_increment"), Value::Number(config_data.get("time_increment").unwrap().to::<i64>().into()));
         let outgoing_text = Self::build_outgoing_text(outgoing_msg, Some(outgoing_params));
@@ -133,7 +132,7 @@ impl LanHost
                                     lan_protocol::PORT
                                 )
                             ).unwrap();
-                            
+                            // Waiting for tomorrow won't change anything.
                             let outgoing_msg = lan_protocol::msg::JOIN_PONG;
                             let outgoing_text = Self::build_outgoing_text(outgoing_msg, None);
                             udp_socket.send_to(outgoing_text.as_bytes(), received_socket_addr).unwrap();
@@ -169,13 +168,11 @@ impl LanHost
     {
         let mut tcp_bufreader_mutex_guard = self.tcp_bufreader_mutex.lock().unwrap();
         let tcp_bufreader = tcp_bufreader_mutex_guard.as_mut().unwrap();
-
         let mut buffer = String::new();
-        match tcp_bufreader.read_line(&mut buffer)
-        {
-            Err(_) => GString::new(),
-            Ok(_) => buffer.to_gstring()
-        }
+
+        let _ = tcp_bufreader.read_line(&mut buffer);
+        // The happier you are, the more you fear dying.
+        buffer.to_gstring()
     }
 
 
@@ -202,7 +199,7 @@ impl LanHost
     {
         let outgoing_msg = lan_protocol::msg::UNDO_REQUEST;
         let outgoing_text = Self::build_outgoing_text(outgoing_msg, None);
-        
+
         let mut tcp_stream_mutex_guard = self.tcp_stream_mutex.lock().unwrap();
         let tcp_stream = tcp_stream_mutex_guard.as_mut().unwrap();
 

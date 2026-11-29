@@ -3,10 +3,11 @@ extends Control
 signal white_times_up()
 signal black_times_up()
 
-var time_per_side: int
-var time_increment: int
-var white_time_left: int = 0 # in milliseconds
-var black_time_left: int = 0 # in milliseconds
+# in milliseconds
+var time_per_side: int = 0
+var time_increment: int = 0
+var white_time_left: int = 0
+var black_time_left: int = 0
 var time_left_history: Array[Vector2i] = []
 
 @onready var master_scene: Control = get_tree().current_scene
@@ -24,7 +25,7 @@ func setup(data: Dictionary[String, Variant]) -> void:
 	time_increment = data.get("time_increment")
 
 	# remove this object if game is not timed mode
-	if time_per_side == -60_000:
+	if time_per_side == -9999:
 		queue_free()
 		return
 

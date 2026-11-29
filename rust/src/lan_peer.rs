@@ -1,7 +1,6 @@
+use std::{time::Duration, sync::Mutex};
 use std::net::{SocketAddr, IpAddr, Ipv4Addr, UdpSocket, TcpStream, Shutdown};
 use std::io::{BufReader, BufRead, Write};
-use std::time::Duration;
-use std::sync::Mutex;
 use serde_json::{Map, Value};
 use godot::prelude::*;
 use godot::classes::{RefCounted, IRefCounted};
@@ -15,7 +14,7 @@ use crate::lan_protocol;
 pub struct LanPeer
 {
     base: Base<RefCounted>,
-    // using Mutex, because godot-rust lib locks object in mutable reference functions, which we want to avoid
+    // using Mutex, because godot-rust locks the whole object while a "&mut self" method runs, other threads can't call methods at this time
     udp_socket_mutex: Mutex<Option<UdpSocket>>,
     tcp_stream_mutex: Mutex<Option<TcpStream>>,
     tcp_bufreader_mutex: Mutex<Option<BufReader<TcpStream>>>,
@@ -66,7 +65,7 @@ impl LanPeer
                 lan_protocol::PORT
             )
         ).unwrap();
-        
+
         let mut buffer = [0u8; 512];
         while let Ok((received_bytes_len, received_socket_addr)) = udp_socket.recv_from(&mut buffer)
         {
@@ -123,7 +122,8 @@ impl LanPeer
     {
         let outgoing_msg = lan_protocol::msg::JOIN_PING;
         let outgoing_text = Self::build_outgoing_text(outgoing_msg, None);
-        
+
+        // Another hell? Anywhere that religions exist is a hell.
         let mut udp_socket_mutex_guard = self.udp_socket_mutex.lock().unwrap();
         let udp_socket = udp_socket_mutex_guard.as_ref().unwrap();
         udp_socket.send_to(
@@ -174,7 +174,7 @@ impl LanPeer
                             }
                         }
                     };
-
+                    // I don't want go to the heaven.
                     if received_msg == lan_protocol::msg::JOIN_PONG
                     {
                         let new_tcp_stream = TcpStream::connect(received_socket_addr).unwrap();
@@ -202,17 +202,10 @@ impl LanPeer
         let mut tcp_bufreader_mutex_guard = self.tcp_bufreader_mutex.lock().unwrap();
         let tcp_bufreader = tcp_bufreader_mutex_guard.as_mut().unwrap();
         let mut buffer = String::new();
+        // This is hell, there is no way out! except for one.
+        let _ = tcp_bufreader.read_line(&mut buffer);
 
-        match tcp_bufreader.read_line(&mut buffer)
-        {
-            Ok(0) => GString::new(),
-            Ok(_) =>
-            {
-                let received_msg = buffer.trim();
-                received_msg.to_gstring()
-            }
-            Err(_) => GString::new()
-        }
+        buffer.to_gstring()
     }
 
 

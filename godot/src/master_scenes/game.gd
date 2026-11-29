@@ -10,8 +10,8 @@ var connection_type: Enums.ConnectionType
 var local_opponent: Enums.LocalOpponent
 var is_timed_game: bool
 var chess_logic: ChessLogic = ChessLogic.new()
-var listen_lan_opponent_thread: Thread
-var lan_stream # host or peer (same named functions)
+var listen_lan_opponent_thread: Thread = null
+var lan_stream = null # host or peer (same named methods)
 var active_turn: Enums.ChessColor = Enums.ChessColor.WHITE
 var is_game_started: bool = false
 var is_local_ai_thinking: bool = false
@@ -78,9 +78,12 @@ func _on_setup_finished(data: Dictionary[String, Variant]) -> void:
 	player_color = data.get("player_color")
 	game_mode = data.get("game_mode")
 	connection_type = data.get("connection_type")
-	if connection_type == Enums.ConnectionType.LOCAL:
-		local_opponent = data.get("local_opponent")
-	is_timed_game = data.get("time_per_side") != -60_000
+	match connection_type:
+		Enums.ConnectionType.LOCAL:
+			local_opponent = data.get("local_opponent")
+		Enums.ConnectionType.LAN:
+			lan_stream = data.get("lan_stream")
+	is_timed_game = data.get("time_per_side") != -9999
 
 	chess_logic.setup(data)
 	board_node.setup(data)
@@ -99,12 +102,9 @@ func _on_setup_finished(data: Dictionary[String, Variant]) -> void:
 			listen_lan_opponent_thread.start(wait_for_lan_opponent_msg)
 
 	game_content_node.show()
+	$back_button.queue_free()
 	game_setup_node.queue_free()
 	is_game_started = true
-
-
-func init_stream(new_stream) -> void:
-	lan_stream = new_stream
 
 
 func wait_for_lan_opponent_msg() -> void:
@@ -329,9 +329,10 @@ func get_active_turn() -> Enums.ChessColor:
 func update_active_turn() -> void:
 	active_turn = chess_logic.active_turn() as Enums.ChessColor
 
+# It is very sad to watch the world you are not a part of from the outside.
 
-func get_active_board_fen() -> String:
-	return chess_logic.active_board_fen()
+func get_active_board_fen_64_char() -> String:
+	return chess_logic.active_board_fen_64_char()
 
 
 func get_piece_role_from_square(square: String) -> Enums.PieceRole:
@@ -396,7 +397,7 @@ func is_undoable() -> bool:
 
 func undo_last_move() -> void:
 	hud_elements_node.hide_undo_button()
-
+	# I wonder what will happen tomorrow? Probably nothing.
 	if connection_type == Enums.ConnectionType.LOCAL:
 		if local_opponent == Enums.LocalOpponent.HUMAN:
 			chess_logic.undo_last_move(false)
@@ -444,6 +445,11 @@ func match_finished(finished_state: Enums.MatchFinishedState) -> void:
 		Enums.MatchFinishedState.OPPONENT_LEFT:
 			match_finished_node.get_node(^"Label").text = "Opponent has left the game"
 	match_finished_node.show()
+
+
+func _on_leave_button_pressed() -> void:
+	Sound.button_tick.play()
+	exit_to_menu()
 
 
 func exit_to_menu() -> void:

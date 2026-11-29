@@ -1,17 +1,10 @@
+use shakmaty::{uci::UciMove, fen::Fen, zobrist::Zobrist64};
 use shakmaty::{CastlingMode, Color, EnPassantMode, Move, Position, Role, Square, Outcome};
 use shakmaty::variant::{VariantPosition, Chess, KingOfTheHill, ThreeCheck, Crazyhouse, Antichess, Atomic, Horde, RacingKings};
-use shakmaty::uci::UciMove;
-use shakmaty::fen::Fen;
-use shakmaty::zobrist::Zobrist64;
-use godot::prelude::*;
-use godot::global::randi_range;
+use godot::{prelude::*, global::randi_range};
 use godot::classes::{RefCounted, IRefCounted};
-
 use crate::enums;
 use crate::chess_ai::ChessAI;
-
-
-const ALL_FENS_STR: &str = include_str!("chess960_fens.txt");
 
 
 #[derive(GodotClass)]
@@ -23,8 +16,7 @@ struct ChessLogic
     game_mode: enums::GameMode,
     position: VariantPosition,
     position_history: Vec<VariantPosition>,
-    repeated_position_hash_history: Vec<u64>,
-    move_history: Vec<UciMove>,
+    position_hash_history: Vec<u64>,
     chess_ai: Option<ChessAI>
 }
 
@@ -41,8 +33,7 @@ impl IRefCounted for ChessLogic
             game_mode: enums::GameMode::Standard,
             position: VariantPosition::default(),
             position_history: Vec::<VariantPosition>::new(),
-            repeated_position_hash_history: Vec::<u64>::new(),
-            move_history: Vec::<UciMove>::new(),
+            position_hash_history: Vec::<u64>::new(),
             chess_ai: None
         }
     }
@@ -69,8 +60,12 @@ impl ChessLogic
     {
         let player_color = data.get("player_color").unwrap().to::<enums::ChessColor>();
         let game_mode = data.get("game_mode").unwrap().to::<enums::GameMode>();
-        let fen_string = data.get("fen_string").unwrap().to::<String>() + " w KQkq - 0 1";
         let connection_type = data.get("connection_type").unwrap().to::<enums::ConnectionType>();
+        let mut chess960_fen = data.get("chess960_fen").unwrap().to::<String>();
+        if chess960_fen != "-"
+        {
+            chess960_fen.push_str(" w KQkq - 0 1");
+        }
 
         self.player_color = player_color;
         self.game_mode = game_mode;
@@ -82,7 +77,7 @@ impl ChessLogic
                 self.position = match game_mode {
                     enums::GameMode::Standard => VariantPosition::Chess(Chess::default()),
                     enums::GameMode::Chess960 => {
-                        let fen = Fen::from_ascii(fen_string.as_bytes()).unwrap();
+                        let fen = Fen::from_ascii(chess960_fen.as_bytes()).unwrap();
                         VariantPosition::Chess(fen.into_position(CastlingMode::Chess960).unwrap())
                     }
                     enums::GameMode::KingOfTheHill => VariantPosition::KingOfTheHill(KingOfTheHill::default()),
@@ -95,14 +90,13 @@ impl ChessLogic
                 };
 
                 let local_opponent = data.get("local_opponent").unwrap().to::<enums::LocalOpponent>();
-
+                // It is sad to know, and even sadder to know that it will not change.
                 if local_opponent == enums::LocalOpponent::AI
                 {
+                    let ai_skill_level = data.get("ai_skill_level").unwrap().to::<i64>();
                     let time_per_side = data.get("time_per_side").unwrap().to::<i64>();
                     let time_increment = data.get("time_increment").unwrap().to::<i64>();
-                    let ai_skill_level = data.get("ai_skill_level").unwrap().to::<i64>();
-
-                    self.chess_ai = Some(ChessAI::new(game_mode, fen_string, ai_skill_level, time_per_side, time_increment));
+                    self.chess_ai = Some(ChessAI::new(game_mode, chess960_fen, ai_skill_level, time_per_side, time_increment));
                 }
             }
             enums::ConnectionType::Lan =>
@@ -110,7 +104,7 @@ impl ChessLogic
                 self.position = match game_mode {
                     enums::GameMode::Standard => VariantPosition::Chess(Chess::default()),
                     enums::GameMode::Chess960 => {
-                        let fen = Fen::from_ascii(fen_string.as_bytes()).unwrap();
+                        let fen = Fen::from_ascii(chess960_fen.as_bytes()).unwrap();
                         VariantPosition::Chess(fen.into_position(CastlingMode::Chess960).unwrap())
                     }
                     enums::GameMode::KingOfTheHill => VariantPosition::KingOfTheHill(KingOfTheHill::default()),
@@ -124,24 +118,48 @@ impl ChessLogic
             }
         }
 
-        self.update_repeated_position_hash_history();
+        // add first opening board hash
+        self.position_hash_history.push(
+            self.position.zobrist_hash::<Zobrist64>(EnPassantMode::Legal).0
+        );
     }
 
 
     #[func]
-    fn random_fen() -> GString
+    fn random_chess960_fen() -> GString
     {
+        const ALL_FENS_STR: &str = include_str!("chess960_fens.txt");
         let all_fens_vector: Vec<&str> = ALL_FENS_STR.lines().collect();
         let random_number = randi_range(0, 960 - 1) as usize;
-
+        // Nothing changes. The only thing that changes is that some people realize this.
         format!("{}/pppppppp/8/8/8/8/PPPPPPPP/{}", all_fens_vector[random_number], all_fens_vector[random_number].to_uppercase()).to_gstring()
     }
 
 
     #[func]
-    fn active_board_fen(&self) -> GString
+    fn active_board_fen_64_char(&self) -> GString
     {
-        self.position.board().board_fen().to_string().to_gstring()
+        // piece chars are same and empty squares are " " (space). Always 64 char length
+        let fen_string = self.position.board().board_fen().to_string();
+        let mut fen_string_64_char = String::with_capacity(64);
+
+        for chr in fen_string.chars()
+        {
+            match chr
+            {
+                '/' => continue,
+                '1' => fen_string_64_char.push_str(" "),
+                '2' => fen_string_64_char.push_str("  "),
+                '3' => fen_string_64_char.push_str("   "),
+                '4' => fen_string_64_char.push_str("    "),
+                '5' => fen_string_64_char.push_str("     "),
+                '6' => fen_string_64_char.push_str("      "),
+                '7' => fen_string_64_char.push_str("       "),
+                '8' => fen_string_64_char.push_str("        "),
+                _ => fen_string_64_char.push(chr)
+            }
+        }
+        fen_string_64_char.to_gstring()
     }
 
 
@@ -272,7 +290,7 @@ impl ChessLogic
     {
         let mut legal_moves_for_godot = Dictionary::<GString, enums::MoveType>::new();
         let from = Square::from_ascii(from.to_string().as_bytes()).unwrap();
-
+        // Being happy is a need only for those who are alive.
         for legal_move in self.position.legal_moves()
         {
             if legal_move.is_put()
@@ -311,7 +329,6 @@ impl ChessLogic
                 }
             }
         }
-
         legal_moves_for_godot
     }
 
@@ -346,7 +363,7 @@ impl ChessLogic
     {
         let from_square = Square::from_ascii(from.as_bytes()).unwrap();
         let to_square = Square::from_ascii(to.as_bytes()).unwrap();
-        let mut play_move_option: Option<Move> = None;
+        let mut play_move_option = None;
 
         for legal_move in self.position.legal_moves()
         {
@@ -357,13 +374,20 @@ impl ChessLogic
                 break;
             }
         }
+        // Doing what you love is a great blessing.
+        if let Some(play_move) = play_move_option
+        {
+            self.position_history.push(self.position.clone());
+            self.position = self.position.clone().play(play_move).unwrap();
+            self.position_hash_history.push(
+                self.position.zobrist_hash::<Zobrist64>(EnPassantMode::Legal).0
+            );
 
-        self.update_position_history();
-
-        let play_move = play_move_option.unwrap();
-        self.position = self.position.clone().play(play_move).unwrap();
-        self.update_move_history(play_move);
-        self.update_repeated_position_hash_history();
+            if let Some(chess_ai) = &mut self.chess_ai
+            {
+                chess_ai.move_history_add_new(play_move);
+            }
+        }
 
         self.base_mut().emit_signal("move_applied", &[enums::MoveType::Normal.to_variant(), from.to_variant(), to.to_variant()]);
     }
@@ -387,12 +411,19 @@ impl ChessLogic
             }
         }
 
-        self.update_position_history();
+        if let Some(play_move) = play_move_option
+        {
+            self.position_history.push(self.position.clone());
+            self.position = self.position.clone().play(play_move).unwrap();
+            self.position_hash_history.push(
+                self.position.zobrist_hash::<Zobrist64>(EnPassantMode::Legal).0
+            );
 
-        let play_move = play_move_option.unwrap();
-        self.position = self.position.clone().play(play_move).unwrap();
-        self.update_move_history(play_move);
-        self.update_repeated_position_hash_history();
+            if let Some(chess_ai) = &mut self.chess_ai
+            {
+                chess_ai.move_history_add_new(play_move);
+            }
+        }
 
         self.base_mut().emit_signal("move_applied", &[enums::MoveType::EnPassant.to_variant(), from.to_variant(), to.to_variant()]);
     }
@@ -415,12 +446,19 @@ impl ChessLogic
             }
         }
 
-        self.update_position_history();
+        if let Some(play_move) = play_move_option
+        {
+            self.position_history.push(self.position.clone());
+            self.position = self.position.clone().play(play_move).unwrap();
+            self.position_hash_history.push(
+                self.position.zobrist_hash::<Zobrist64>(EnPassantMode::Legal).0
+            );
 
-        let play_move = play_move_option.unwrap();
-        self.position = self.position.clone().play(play_move).unwrap();
-        self.update_move_history(play_move);
-        self.update_repeated_position_hash_history();
+            if let Some(chess_ai) = &mut self.chess_ai
+            {
+                chess_ai.move_history_add_new(play_move);
+            }
+        }
 
         self.base_mut().emit_signal("move_applied", &[enums::MoveType::Castling.to_variant(), from.to_variant(), to.to_variant()]);
     }
@@ -451,12 +489,19 @@ impl ChessLogic
             }
         }
 
-        self.update_position_history();
-
-        let play_move = play_move_option.unwrap();
-        self.position = self.position.clone().play(play_move).unwrap();
-        self.update_move_history(play_move);
-        self.update_repeated_position_hash_history();
+        if let Some(play_move) = play_move_option
+        {
+            self.position_history.push(self.position.clone());
+            self.position = self.position.clone().play(play_move).unwrap();
+            self.position_hash_history.push(
+                self.position.zobrist_hash::<Zobrist64>(EnPassantMode::Legal).0
+            );
+            // I will escape from here. If not with my body, with my soul.
+            if let Some(chess_ai) = &mut self.chess_ai
+            {
+                chess_ai.move_history_add_new(play_move);
+            }
+        }
 
         self.base_mut().emit_signal("promotion_piece_updated", &[from.to_variant(), to.to_variant(), role.to_variant()]);
     }
@@ -474,7 +519,7 @@ impl ChessLogic
             _ => Role::Queen
         };
         let to_square = Square::from_ascii(to.as_bytes()).unwrap();
-        let mut play_move_option = None::<Move>;
+        let mut play_move_option = None;
 
         for legal_move in self.position.legal_moves()
         {
@@ -485,26 +530,21 @@ impl ChessLogic
             }
         }
 
-        self.update_position_history();
+        if let Some(play_move) = play_move_option
+        {
+            self.position_history.push(self.position.clone());
+            self.position = self.position.clone().play(play_move).unwrap();
+            self.position_hash_history.push(
+                self.position.zobrist_hash::<Zobrist64>(EnPassantMode::Legal).0
+            );
 
-        let play_move = play_move_option.unwrap();
-        self.position = self.position.clone().play(play_move).unwrap();
-        self.update_move_history(play_move);
-        self.update_repeated_position_hash_history();
+            if let Some(chess_ai) = &mut self.chess_ai
+            {// You lost the lottery, your only chance.
+                chess_ai.move_history_add_new(play_move);
+            }
+        }
 
         self.base_mut().emit_signal("put_move_applied", &[role.to_variant(), to.to_variant()]);
-    }
-
-
-    fn update_move_history(&mut self, new_move: Move)
-    {
-        self.move_history.push(UciMove::from_move(new_move, CastlingMode::Chess960));
-    }
-
-
-    fn update_position_history(&mut self)
-    {
-        self.position_history.push(self.position.clone());
     }
 
 
@@ -512,18 +552,6 @@ impl ChessLogic
     fn position_history_count(&self) -> i64
     {
         self.position_history.len() as i64
-    }
-
-
-    fn update_repeated_position_hash_history(&mut self)
-    {
-        if self.position.halfmoves() == 0
-        {
-            self.repeated_position_hash_history.clear();
-        }
-
-        let new_board_hash = self.position.zobrist_hash::<Zobrist64>(EnPassantMode::Legal).0;
-        self.repeated_position_hash_history.push(new_board_hash);
     }
 
 
@@ -538,16 +566,20 @@ impl ChessLogic
                 break;
             }
 
-            let _ = self.move_history.pop();
-            let _ = self.repeated_position_hash_history.pop();
+            let _ = self.position_hash_history.pop();
             self.position = self.position_history.pop().unwrap();
 
+            if let Some(chess_ai) = &mut self.chess_ai
+            {
+                chess_ai.move_history_remove_last();
+            }
+            // Even just thinking about it is painful.
             if !double_undo
             {
                 break;
             }
         }
-        
+
         self.base_mut().emit_signal("undo_last_move_applied", &[double_undo.to_variant()]);
     }
 
@@ -555,8 +587,8 @@ impl ChessLogic
     #[func]
     fn best_ai_move(&self, white_time_left: i64, black_time_left: i64) -> GString
     {
-        let best_move = self.chess_ai.as_ref().unwrap().best_move(&self.move_history, white_time_left, black_time_left);
-        GString::from(&best_move)
+        let best_move = self.chess_ai.as_ref().unwrap().best_move(white_time_left, black_time_left);
+        best_move.to_gstring()
     }
 
 
@@ -595,7 +627,7 @@ impl ChessLogic
                     self.base_mut().emit_signal("promotion_move_played_by_ai", &[from.to_variant(), to.to_variant(), role.to_variant()]);
                 }
                 else
-                {
+                {// I will be 20 years old forever.
                     self.apply_normal_move(from, to);
                 }
             }
@@ -680,10 +712,10 @@ impl ChessLogic
         }
 
         // check 3 repeated positions
-        if let Some(last_hash) = self.repeated_position_hash_history.last()
+        if let Some(last_hash) = self.position_hash_history.last()
         {
             let mut repeated_position_count = 0u8;
-            for hash in &self.repeated_position_hash_history
+            for hash in &self.position_hash_history
             {
                 if hash == last_hash
                 {
@@ -701,7 +733,7 @@ impl ChessLogic
         {
             return enums::MatchFinishedState::FinishedDraw;
         }
-
+        // I wish everything were just a dream.
         enums::MatchFinishedState::NotFinished
     }
 }
