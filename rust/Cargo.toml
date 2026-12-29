@@ -9,7 +9,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 godot = { version = "0.5.5", features = ["experimental-threads"] }
-shakmaty = { version = "0.30.2", features = ["variant"] }
+shakmaty = { version = "0.31.0", features = ["variant"] }
 xxhash-rust = { version = "0.8.19", features = ["xxh3"] }
 serde_json = "1.0.154"
 
